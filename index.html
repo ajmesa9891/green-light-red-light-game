@@ -123,6 +123,7 @@
       let state = 'start'; // 'start' | 'running' | 'result'
       let currentColor = 'neutral'; // 'red' | 'green' | 'neutral'
       let switchTimer = null;
+      let gameJustEnded = false; // Flag to prevent immediate restart after game ends
 
       function setScreen(next) {
         startScreen.classList.toggle('hidden', next !== 'start');
@@ -187,6 +188,10 @@
         resultEmoji.setAttribute('aria-label', won ? 'You win' : 'You lose');
         resultText.textContent = won ? 'You win!' : 'You lose!';
         if (won) { tone(880, 180); vibrate(30); } else { tone(220, 220); vibrate([50, 40, 50]); }
+        
+        // Prevent immediate restart from the same tap that ended the game
+        gameJustEnded = true;
+        setTimeout(() => { gameJustEnded = false; }, 300);
       }
 
       function resetToStart() {
@@ -199,8 +204,9 @@
       // Input handling during game
       function onPrimaryTap(e) {
         if (state !== 'running') return;
-        // Prevent accidental text selection/zoom
+        // Prevent accidental text selection/zoom and event bubbling
         e.preventDefault();
+        e.stopPropagation();
         const won = currentColor === 'green';
         endGame(won);
       }
@@ -212,10 +218,16 @@
       });
 
       // Pointer/touch for the whole page during play
-      document.addEventListener('pointerdown', onPrimaryTap);
+      document.addEventListener('pointerdown', (e) => {
+        // Only handle pointer events during game state, ignore on other screens
+        if (state === 'running') {
+          onPrimaryTap(e);
+        }
+      });
 
       againEmoji.addEventListener('click', resetToStart);
       resultScreen.addEventListener('click', (e) => {
+        if (gameJustEnded) return; // Ignore clicks immediately after game ends
         if (e.target !== againEmoji) resetToStart();
       });
 
